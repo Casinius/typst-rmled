@@ -37,7 +37,7 @@ xmake run typst_rmlui
 
 构建产物在 `build/linux/x86_64/release/typst_rmlui`。启动时打开内置的 `demo/main.typ` 并异步编译，也可以用 `xmake run typst_rmlui --demo /absolute/path/main.typ` 指定别的文件。UI 和字体用的是编译期写进去的绝对资源路径，RML 里的 `theme.rcss` 按文档位置解析，所以从别的工作目录启动也能用。源码目录挪过位置后重跑一次 `xmake f -c`。
 
-如果主机 PATH 里有一个缺 `CMAKE_ROOT` 的 cmake shim（本机 `/bedrock/cross/pin/bin/cmake` 就是），xmake 装 RmlUi/SDL2 时会调到它然后失败。把系统 cmake 放到最前面就行：
+如果主机 PATH 里有一个缺 `CMAKE_ROOT` 的 cmake shim，xmake 装 RmlUi/SDL2 时会调到它然后失败。把系统 cmake 放到最前面就行：
 
 ```sh
 PATH=/usr/bin:$PATH xmake f -m release
@@ -72,7 +72,7 @@ Open 调 `zenity --file-selection`，没装就在状态栏提示。PDF 用 zenit
 ```sh
 xmake run typstdriver_smoke
 xmake run typst_rmlui --self-test
-xmake run typst_rmlui --screenshot /tmp/opencode/typst-ui.png
+xmake run typst_rmlui --screenshot /tmp/typst-ui.png
 ldd build/linux/x86_64/release/typst_rmlui | rg -i qt
 ```
 
@@ -90,6 +90,6 @@ ldd build/linux/x86_64/release/typst_rmlui | rg -i qt
 
 ## 许可
 
-本应用按 **GPL-3.0-or-later** 分发，和 typstdriver 一致；完整许可证见 `LICENSE`。RmlUi 是 MIT，副本在 `assets/LICENSE-RmlUi.txt`。四个 DejaVu 字体随应用一起提供，许可证见 `assets/fonts/LICENSE-DejaVu.txt`。本机没有 `/usr/share/doc/fonts-dejavu-core/copyright`，用的是发行版 `/usr/share/licenses/ttf-dejavu/LICENSE` 里的完整文本。
+本应用按 **GPL-3.0-or-later** 分发，和 typstdriver 一致；完整许可证见 `LICENSE`。RmlUi 是 MIT，副本在 `assets/LICENSE-RmlUi.txt`。四个 DejaVu 字体随应用一起提供，完整许可证见 `assets/fonts/LICENSE-DejaVu.txt`。
 
 SDL_image 用 zlib 许可证，见 `assets/LICENSE-SDL_image.txt`；它内置的 stb 后端许可留在 xmake 包源码里。
