@@ -1,0 +1,4 @@
+build/
+.xmake/
+src/driver/rust/target/
+demo/out/
