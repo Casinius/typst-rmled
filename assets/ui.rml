@@ -1,0 +1,93 @@
+<rml>
+<head>
+  <title>Typst Studio</title>
+  <link type="text/rcss" href="theme.rcss"/>
+</head>
+<body>
+  <div class="top-bar">
+    <button id="toggle-sidebar" class="icon-button hamburger" title="Toggle sidebar"><span>☰</span></button>
+    <div class="app-title">Typst Studio</div>
+    <div class="file-chip-wrap"><span class="file-symbol">T</span><span id="file-chip">main.typ</span></div>
+    <div class="spacer"></div>
+    <button id="open" class="action-button" title="Open a Typst file · Ctrl+O"><span>Open</span></button>
+    <button id="save" class="action-button" title="Save · Ctrl+S"><span>Save</span></button>
+    <button id="compile" class="action-button primary-button" title="Compile · Ctrl+Enter"><span>Compile</span></button>
+    <button id="pdf" class="action-button outlined-button" title="Export PDF"><span>PDF</span><span class="export-arrow">↗</span></button>
+  </div>
+
+  <div class="format-bar">
+    <div class="format-tools">
+      <button id="insert-h1" class="format-button" title="Heading 1"><span>H1</span></button>
+      <button id="insert-h2" class="format-button" title="Heading 2"><span>H2</span></button>
+      <div class="toolbar-divider"></div>
+      <button id="insert-bold" class="format-button bold-tool" title="Bold"><span>B</span></button>
+      <button id="insert-italic" class="format-button italic-tool" title="Italic"><span>I</span></button>
+      <div class="toolbar-divider"></div>
+      <button id="insert-list" class="format-button wide-tool" title="Insert list"><span>• List</span></button>
+      <button id="insert-math" class="format-button wide-tool" title="Insert equation"><span>∑ Math</span></button>
+      <button id="insert-code" class="format-button wide-tool" title="Insert code"><span>‹ › Code</span></button>
+      <button id="insert-table" class="format-button wide-tool" title="Insert table"><span>▦ Table</span></button>
+    </div>
+    <div class="spacer"></div>
+    <div class="preview-tools">
+      <button id="zoom-out" class="icon-button small-icon" title="Zoom out"><span>−</span></button>
+      <span id="zoom-label">80%</span>
+      <button id="zoom-in" class="icon-button small-icon" title="Zoom in"><span>+</span></button>
+      <div class="toolbar-divider"></div>
+      <button id="prev-page" class="icon-button small-icon" title="Previous page"><span>↑</span></button>
+      <button id="next-page" class="icon-button small-icon" title="Next page"><span>↓</span></button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div id="sidebar" class="panel sidebar-panel">
+      <div class="panel-tabs sidebar-tabs">
+        <button id="outline-tab" class="tab active"><span>Outline</span></button>
+        <button id="labels-tab" class="tab"><span>Labels</span></button>
+      </div>
+      <div class="sidebar-caption">DOCUMENT</div>
+      <div class="sidebar-content">
+        <div id="outline-list" class="navigation-list"></div>
+        <div id="labels-list" class="navigation-list hidden"></div>
+      </div>
+      <div class="sidebar-footer"><span class="file-symbol">T</span><span>A place for your ideas.</span></div>
+    </div>
+
+    <div class="panel editor-panel">
+      <div class="panel-tabs editor-tabs">
+        <button id="editor-tab" class="tab active"><span class="file-symbol">T</span><span>main.typ</span></button>
+        <div class="spacer"></div>
+      </div>
+      <div class="editor-content">
+        <div id="gutter-clip"><div id="gutter-lines">1</div></div>
+        <textarea id="editor" wrap="nowrap" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="panel preview-panel">
+      <div class="panel-tabs preview-tabs">
+        <button id="preview-tab" class="tab active"><span>Preview</span></button>
+        <button id="diagnostics-tab" class="tab"><span>Diagnostics</span></button>
+        <div class="spacer"></div>
+        <span class="page-size-chip">A4</span>
+      </div>
+      <div id="preview-scroll"><div id="pages"></div></div>
+      <div id="diagnostics-list" class="hidden"></div>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <span id="status-dot"></span>
+    <span id="status-text">Ready to compile</span>
+    <span id="status-time" class="status-muted"></span>
+    <div class="spacer"></div>
+    <span id="status-pages">0 pages</span>
+    <span class="status-divider"></span>
+    <span id="status-cursor">Ln 1, Col 1</span>
+    <span class="status-divider"></span>
+    <span id="status-encoding">UTF-8</span>
+    <span class="status-divider"></span>
+    <span id="status-version" class="status-muted">Typst</span>
+  </div>
+</body>
+</rml>
