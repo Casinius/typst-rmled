@@ -251,7 +251,9 @@ button:disabled { opacity: 0.4; cursor: arrow; }
   font-family: DejaVu Sans Mono;
   font-size: 13.5dp;
   line-height: 22dp;
-  white-space: pre;
+  /* The textarea is wrap="nowrap": long lines must scroll, not wrap, or the
+     highlight drifts a line behind the caret for the rest of the document. */
+  white-space: nowrap;
   color: #38313F;
 }
 

@@ -37,6 +37,9 @@ std::string escape(const std::string& value) {
     }
     return result;
 }
+// The highlight layer lays text out with white-space: nowrap, which would
+// collapse runs of spaces. Emit each one as a non-breaking space so the
+// highlighted glyphs stay on the textarea's fixed-width columns.
 std::string preserveSpaces(std::string text) {
     std::string result;
     result.reserve(text.size());
@@ -170,6 +173,10 @@ void App::openFile(const std::filesystem::path& file) {
     source_ = savedSource_ = std::move(newSource);
     dirty_ = false;
     editor_->SetValue(source_);
+    // The textarea sanitizes its value (it drops '\r' and '\t'). Adopt that
+    // exact text so highlight offsets, the gutter and the compiler agree with
+    // the caret instead of reporting a phantom edit on the first poll.
+    source_ = savedSource_ = editor_->GetValue();
     rebuildHighlight();
     editor_->SetScrollTop(0);
     selectionStart_ = selectionEnd_ = 0;
