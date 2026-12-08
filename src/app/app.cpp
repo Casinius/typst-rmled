@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app.hpp"
+#include "config.h"
 #include "preview_page.hpp"
 #include <RmlUi/Debugger.h>
 #include <RmlUi_Backend.h>
@@ -136,11 +137,11 @@ void App::setStatus(const std::string& message, bool error) {
 }
 
 void App::initialize() {
-    if (!Backend::Initialize("Typst Studio", 1440, 900, true))
+    if (!Backend::Initialize("Typst Studio", config::windowWidth, config::windowHeight, true))
         throw std::runtime_error(std::string("Cannot initialize SDL2/OpenGL3 window (DISPLAY=") +
             (std::getenv("DISPLAY") ? std::getenv("DISPLAY") : "unset") + "): " + SDL_GetError());
     backendReady_ = true;
-    SDL_SetWindowMinimumSize(SDL_GL_GetCurrentWindow(), 1024, 700);
+    SDL_SetWindowMinimumSize(SDL_GL_GetCurrentWindow(), config::minWindowWidth, config::minWindowHeight);
     Rml::SetSystemInterface(Backend::GetSystemInterface());
     Rml::SetRenderInterface(Backend::GetRenderInterface());
     if (!Rml::Initialise()) throw std::runtime_error("RmlUi initialization failed");
@@ -149,7 +150,7 @@ void App::initialize() {
     for (const char* font : {"DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf"})
         if (!Rml::LoadFontFace((std::filesystem::path(TYPST_RMLUI_ASSET_DIR) / "fonts" / font).string()))
             throw std::runtime_error(std::string("Cannot load font ") + font);
-    context_ = Rml::CreateContext("studio", {1440, 900});
+    context_ = Rml::CreateContext("studio", {config::windowWidth, config::windowHeight});
     if (!context_) throw std::runtime_error("Cannot create RmlUi context");
     Rml::Debugger::Initialise(context_);
     document_ = context_->LoadDocument((std::filesystem::path(TYPST_RMLUI_ASSET_DIR) / "ui.rml").string());
@@ -177,6 +178,9 @@ void App::openFile(const std::filesystem::path& file) {
     // exact text so highlight offsets, the gutter and the compiler agree with
     // the caret instead of reporting a phantom edit on the first poll.
     source_ = savedSource_ = editor_->GetValue();
+    undo_.clear();
+    lastEditAt_ = undoGroupStart_ = {};
+    restoring_ = false;
     rebuildHighlight();
     editor_->SetScrollTop(0);
     selectionStart_ = selectionEnd_ = 0;
@@ -239,6 +243,7 @@ void App::syncHighlightScroll() {
 void App::pollEditor() {
     const auto value = editor_->GetValue();
     if (value != source_) {
+        if (!restoring_) recordUndoSnapshot();
         source_ = value;
         rebuildHighlight();
         dirty_ = source_ != savedSource_;
@@ -248,6 +253,7 @@ void App::pollEditor() {
         setStatus("Compiling…");
         worker_.setSource(source_, ++generation_);
     }
+    restoring_ = false;
     const float scroll = editor_->GetScrollTop();
     if (scroll != gutterScroll_) {
         gutterScroll_ = scroll;
@@ -263,6 +269,36 @@ void App::updateCursor() {
     const auto column = characterCount(prefix.substr(newline == std::string::npos ? 0 : newline + 1)) + 1;
     text("status-cursor", "Ln " + std::to_string(1 + std::count(prefix.begin(), prefix.end(), '\n')) + ", Col " + std::to_string(column));
 }
+void App::recordUndoSnapshot() {
+    const auto now = std::chrono::steady_clock::now();
+    const bool newGroup = lastEditAt_ == std::chrono::steady_clock::time_point{}
+        || now - lastEditAt_ > config::undoCoalesce
+        || now - undoGroupStart_ > config::undoMaxGroup;
+    if (newGroup) {
+        // source_ and the selection still describe the state before this edit
+        // because updateCursor() runs after the change is handled.
+        if (undo_.size() >= config::undoLimit) undo_.pop_front();
+        undo_.push_back({source_, selectionStart_, selectionEnd_});
+        undoGroupStart_ = now;
+    }
+    lastEditAt_ = now;
+}
+void App::undo() {
+    if (undo_.empty()) {
+        setStatus("Nothing to undo");
+        return;
+    }
+    auto snapshot = std::move(undo_.back());
+    undo_.pop_back();
+    restoring_ = true;
+    lastEditAt_ = undoGroupStart_ = {};
+    editor_->SetValue(snapshot.text);
+    editor_->SetSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
+    editor_->Focus();
+    // Apply the restored text now so this undo is not recorded as a new edit
+    // and the highlight, gutter and compile all follow the restored state.
+    pollEditor();
+}
 void App::jumpTo(std::size_t line, std::size_t column) {
     std::size_t offset = 0;
     for (std::size_t n = 0; n < line && offset < source_.size(); ++n) {
@@ -275,7 +311,7 @@ void App::jumpTo(std::size_t line, std::size_t column) {
     const int position = characterCount(source_.substr(0, offset));
     editor_->Focus();
     editor_->SetSelectionRange(position, position);
-    editor_->SetScrollTop(std::max(0.f, static_cast<float>(line * 22) - editor_->GetClientHeight() * 0.35f));
+    editor_->SetScrollTop(std::max(0.f, static_cast<float>(line) * config::editorLineHeight - editor_->GetClientHeight() * 0.35f));
     updateCursor();
 }
 
@@ -368,7 +404,7 @@ void App::applyResult(WorkerResult result) {
         }
         element("preview-scroll")->SetScrollTop(scroll);
         text("status-pages", std::to_string(totalPages_) + (totalPages_ == 1 ? " page" : " pages") +
-            (totalPages_ > 20 ? " · first 20 rendered" : ""));
+            (totalPages_ > config::previewPageLimit ? " · first " + std::to_string(config::previewPageLimit) + " rendered" : ""));
     }
     if (result.compiled && result.success) {
         auto* outline = element("outline-list");
@@ -441,7 +477,7 @@ void App::choosePdf() {
     } catch (const std::exception& error) { setStatus(error.what(), true); }
 }
 void App::zoomBy(double delta) {
-    const double zoom = std::clamp(std::round((zoom_ + delta) * 10) / 10, 0.6, 2.0);
+    const double zoom = std::clamp(std::round((zoom_ + delta) / config::zoomStep) * config::zoomStep, config::minZoom, config::maxZoom);
     if (zoom == zoom_) return;
     pollEditor();
     zoom_ = zoom;
@@ -498,7 +534,7 @@ void App::ProcessEvent(Rml::Event& event) {
             element("sidebar")->SetClass("hidden", !sidebarVisible_);
             return;
         }
-        if (id == "zoom-in" || id == "zoom-out") { zoomBy(id == "zoom-in" ? 0.1 : -0.1); return; }
+        if (id == "zoom-in" || id == "zoom-out") { zoomBy(id == "zoom-in" ? config::zoomStep : -config::zoomStep); return; }
         if (id == "prev-page" || id == "next-page") { navigatePage(id == "next-page" ? 1 : -1); return; }
         if (id.rfind("insert-", 0) == 0) { insert(id.substr(7)); return; }
         if (id == "outline-tab" || id == "labels-tab") {
@@ -530,6 +566,7 @@ bool App::keyDown(Rml::Input::KeyIdentifier key, int modifiers, bool priority) {
         if (key == Rml::Input::KI_S) { save(); return false; }
         if (key == Rml::Input::KI_O) { chooseOpen(); return false; }
         if (key == Rml::Input::KI_RETURN) { compileNow(); return false; }
+        if (key == Rml::Input::KI_Z && !(modifiers & Rml::Input::KM_SHIFT)) { undo(); return false; }
     }
     // RmlUi normally treats Tab as focus navigation; explicitly prevent insertion.
     if (key == Rml::Input::KI_TAB && context_->GetFocusElement() == editor_) return false;
@@ -667,6 +704,40 @@ int App::selfTest() {
     require(element("status-text")->GetInnerRML() == "Internal compilation failure · no preview",
         "failure without diagnostics did not report no preview");
     std::cout << "PASS: failure without diagnostics reports no preview\n";
+
+    // Undo walks back through edit groups and never grows past its cap.
+    undo_.clear();
+    lastEditAt_ = undoGroupStart_ = {};
+    const std::string undoBase = "#let base = 1\n";
+    const std::string undoEdit = undoBase + "#let changed = 2\n";
+    editor_->SetValue(undoBase);
+    pollEditor();
+    lastEditAt_ = undoGroupStart_ = {};
+    editor_->SetValue(undoEdit);
+    pollEditor();
+    require(undo_.size() == 2, "undo history did not capture both edit groups");
+    require(!keyDown(Rml::Input::KI_Z, Rml::Input::KM_CTRL, true), "Ctrl+Z was not consumed");
+    require(editor_->GetValue() == undoBase, "undo did not restore the previous edit");
+    require(!keyDown(Rml::Input::KI_Z, Rml::Input::KM_CTRL, true), "second Ctrl+Z was not consumed");
+    require(editor_->GetValue() != undoBase && editor_->GetValue() != undoEdit,
+        "second undo did not reach the earlier text");
+    std::cout << "PASS: Ctrl+Z restores edit groups\n";
+
+    undo_.clear();
+    const auto undoCapSource = source_;
+    for (std::size_t i = 0; i < config::undoLimit + 10; ++i) {
+        lastEditAt_ = undoGroupStart_ = {};
+        source_ = std::to_string(i);
+        recordUndoSnapshot();
+    }
+    require(undo_.size() == config::undoLimit && undo_.front().text == std::to_string(10),
+        "undo history does not keep only the newest entries");
+    source_ = undoCapSource;
+    undo_.clear();
+    lastEditAt_ = undoGroupStart_ = {};
+    editor_->SetValue(source_);
+    pollEditor();
+    std::cout << "PASS: undo history caps at " << config::undoLimit << " entries\n";
     std::cout << "PASS: all self-tests\n";
     return 0;
 }

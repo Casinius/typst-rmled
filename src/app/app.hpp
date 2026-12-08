@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "compile_worker.hpp"
+#include "config.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlTextArea.h>
 #include <chrono>
+#include <deque>
 #include <filesystem>
 #include <string>
 
@@ -30,6 +32,8 @@ private:
     void rebuildHighlight();
     void syncHighlightScroll();
     void updateCursor();
+    void recordUndoSnapshot();
+    void undo();
     void jumpTo(std::size_t line, std::size_t column = 0);
     void insert(const std::string& action);
     void compileNow();
@@ -59,10 +63,19 @@ private:
     std::size_t compileResults_ = 0, renderResults_ = 0;
     double renderedZoom_ = 0;
     std::size_t totalPages_ = 0, visiblePages_ = 0, currentPage_ = 0;
-    double zoom_ = 0.8;
+    double zoom_ = config::defaultZoom;
     float gutterScroll_ = -1;
     std::filesystem::path currentFile_;
     std::string source_, savedSource_, highlightedSource_;
     int selectionStart_ = 0, selectionEnd_ = 0;
+
+    struct EditSnapshot {
+        std::string text;
+        int selectionStart = 0;
+        int selectionEnd = 0;
+    };
+    std::deque<EditSnapshot> undo_;
+    std::chrono::steady_clock::time_point lastEditAt_{}, undoGroupStart_{};
+    bool restoring_ = false;
 };
 } // namespace studio

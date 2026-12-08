@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "compile_worker.hpp"
+#include "config.h"
 
 #include <algorithm>
 #include <chrono>
@@ -15,8 +16,6 @@
 namespace studio {
 namespace {
 using Clock = std::chrono::steady_clock;
-constexpr auto sourceDebounce = std::chrono::milliseconds(180);
-constexpr std::size_t previewPageLimit = 20;
 
 void validateZoom(double zoom)
 {
@@ -149,7 +148,7 @@ struct CompileWorker::Impl {
             // A failed compilation leaves Engine's successful document intact.
             // Do not replace the app's preview until a render succeeds in full.
             if ((!compile || state.sourceCompiled) && !state.pageInfo.empty()) {
-                const auto count = std::min(state.pageInfo.size(), previewPageLimit);
+                const auto count = std::min(state.pageInfo.size(), config::previewPageLimit);
                 result.pages.reserve(count);
                 for (std::size_t page = 0; page < count; ++page)
                     result.pages.push_back({state.pageInfo[page],
@@ -232,7 +231,7 @@ struct CompileWorker::Impl {
                 state.sourceCompiled = false;
                 state.compilePending = true;
                 state.deadline = request.submitted
-                    + (request.immediate ? Clock::duration::zero() : sourceDebounce);
+                    + (request.immediate ? Clock::duration::zero() : config::sourceDebounce);
                 break;
             case Kind::Zoom:
                 validateZoom(request.zoom);
