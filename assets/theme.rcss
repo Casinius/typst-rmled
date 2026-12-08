@@ -233,7 +233,7 @@ button:disabled { opacity: 0.4; cursor: arrow; }
   cursor: text;
   tab-index: auto;
 }
-#editor selection { background-color: rgba(103,80,164,0.24); color: transparent; }
+#editor selection { background-color: #6750A43D; color: transparent; }
 #highlight-layer {
   position: absolute;
   top: 0;
