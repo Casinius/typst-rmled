@@ -1,4 +1,7 @@
 build/
 .xmake/
-src/driver/rust/target/
 demo/out/
+.slim/deepwork/
+
+src/core/target/
+src/core/*.log

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include <typstdriver/engine.hpp>
+#include <typstcore/session.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -13,8 +13,8 @@
 namespace studio {
 
 struct RenderedPage {
-    typstdriver::PageInfo info;
-    typstdriver::Image image;
+    typstcore::PageInfo info;
+    typstcore::Image image;
 };
 
 struct WorkerResult {
@@ -24,8 +24,8 @@ struct WorkerResult {
     double elapsedMs = 0;
     double zoom = 1;
     std::vector<RenderedPage> pages;
-    std::vector<typstdriver::Diagnostic> diagnostics;
-    typstdriver::Metadata metadata;
+    std::vector<typstcore::Diagnostic> diagnostics;
+    typstcore::Metadata metadata;
     std::string version;
     std::string error;
     std::size_t totalPages = 0;

@@ -187,6 +187,7 @@ button:disabled { opacity: 0.4; cursor: arrow; }
 }
 
 .editor-content { display: flex; flex: 1 1 0dp; min-width: 0; min-height: 0; overflow: hidden; }
+#editor-content { position: relative; display: flex; flex: 1 1 0dp; min-width: 0; min-height: 0; overflow: hidden; }
 #gutter-clip {
   position: relative;
   flex: 0 0 48dp;
@@ -219,9 +220,11 @@ button:disabled { opacity: 0.4; cursor: arrow; }
   padding-bottom: 16dp;
   border: 0dp transparent;
   border-radius: 0;
-  background-color: var(--surface);
-  color: #38313F;
+  background-color: transparent;
+  color: rgba(0,0,0,0);
   caret-color: var(--primary);
+  position: relative;
+  z-index: 1;
   font-family: DejaVu Sans Mono;
   font-size: 13.5dp;
   line-height: 22dp;
@@ -230,7 +233,42 @@ button:disabled { opacity: 0.4; cursor: arrow; }
   cursor: text;
   tab-index: auto;
 }
-#editor selection { background-color: var(--primary-container); color: var(--on-primary-container); }
+#editor selection { background-color: rgba(103,80,164,0.24); color: transparent; }
+#highlight-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+#highlight-text {
+  position: relative;
+  padding: 12dp 14dp;
+  padding-bottom: 16dp;
+  font-family: DejaVu Sans Mono;
+  font-size: 13.5dp;
+  line-height: 22dp;
+  white-space: pre;
+  color: #38313F;
+}
+
+.typ-comment { color: #79747E; }
+.typ-key { color: #6750A4; font-weight: bold; }
+.typ-str { color: #2E7D32; }
+.typ-num { color: #B26A00; }
+.typ-heading { color: #1D1B20; font-weight: bold; }
+.typ-strong { color: #1D1B20; font-weight: bold; }
+.typ-emph { color: #1D1B20; }
+.typ-raw { color: #00695C; }
+.typ-label { color: #8E24AA; }
+.typ-ref { color: #1565C0; }
+.typ-func { color: #00696D; }
+.typ-op, .typ-punct, .typ-marker, .typ-term { color: #49454F; }
+.typ-math-delim, .typ-math-op, .typ-math-group { color: #B3261E; }
+.typ-error { color: #B3261E; }
 
 #preview-scroll { flex: 1 1 0dp; min-width: 0; min-height: 0; overflow: auto; }
 #pages { display: flex; flex-direction: column; align-items: center; min-width: 100%; padding: 24dp 24dp 32dp; }

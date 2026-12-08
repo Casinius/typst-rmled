@@ -37,6 +37,31 @@ std::string escape(const std::string& value) {
     }
     return result;
 }
+std::string preserveSpaces(std::string text) {
+    std::string result;
+    result.reserve(text.size());
+    for (char c : text) {
+        if (c == ' ') result += "&#160;";
+        else result += c;
+    }
+    return result;
+}
+
+std::string escapeHighlightText(const std::string& value) {
+    std::string result;
+    std::size_t start = 0;
+    while (start < value.size()) {
+        const auto newline = value.find('\n', start);
+        if (newline == std::string::npos) {
+            result += preserveSpaces(escape(value.substr(start)));
+            break;
+        }
+        result += preserveSpaces(escape(value.substr(start, newline - start)));
+        result += "<br/>";
+        start = newline + 1;
+    }
+    return result;
+}
 std::string readFile(const std::filesystem::path& file) {
     std::ifstream stream(file, std::ios::binary);
     if (!stream) throw std::runtime_error("Cannot open " + file.string());
@@ -145,6 +170,7 @@ void App::openFile(const std::filesystem::path& file) {
     source_ = savedSource_ = std::move(newSource);
     dirty_ = false;
     editor_->SetValue(source_);
+    rebuildHighlight();
     editor_->SetScrollTop(0);
     selectionStart_ = selectionEnd_ = 0;
     element("pages")->SetInnerRML("");
@@ -167,10 +193,47 @@ void App::rebuildGutter() {
     element("gutter-lines")->SetInnerRML(rml);
     gutterScroll_ = -1;
 }
+void App::rebuildHighlight() {
+    if (source_.empty()) {
+        element("highlight-text")->SetInnerRML("");
+        highlightedSource_ = source_;
+        return;
+    }
+
+    std::string rml;
+    try {
+        const auto spans = typstcore::Session::highlight(source_);
+        std::size_t cursor = 0;
+        for (const auto& span : spans) {
+            if (span.start > span.end || span.end > source_.size() || span.start < cursor)
+                throw std::runtime_error("Invalid syntax highlight span");
+            rml += escapeHighlightText(source_.substr(cursor, span.start - cursor));
+            const auto content = escapeHighlightText(source_.substr(span.start, span.end - span.start));
+            const bool validKind = !span.kind.empty() && std::all_of(span.kind.begin(), span.kind.end(), [](unsigned char c) {
+                return (c >= 'a' && c <= 'z') || c == '-';
+            });
+            if (validKind) rml += "<span class=\"" + span.kind + "\">" + content + "</span>";
+            else rml += content;
+            cursor = span.end;
+        }
+        rml += escapeHighlightText(source_.substr(cursor));
+    } catch (...) {
+        rml = escapeHighlightText(source_);
+    }
+    element("highlight-text")->SetInnerRML(rml);
+    highlightedSource_ = source_;
+}
+void App::syncHighlightScroll() {
+    const float x = editor_->GetScrollLeft();
+    const float y = editor_->GetScrollTop();
+    auto* highlight = element("highlight-text");
+    highlight->SetProperty("transform", "translate(" + std::to_string(-x) + "px, " + std::to_string(-y) + "px)");
+}
 void App::pollEditor() {
     const auto value = editor_->GetValue();
     if (value != source_) {
         source_ = value;
+        rebuildHighlight();
         dirty_ = source_ != savedSource_;
         text("editor-tab", currentFile_.filename().string() + (dirty_ ? "  •" : ""));
         rebuildGutter();
@@ -231,18 +294,14 @@ void App::applyResult(WorkerResult result) {
         auto* list = element("diagnostics-list");
         list->SetInnerRML("");
         for (const auto& diagnostic : result.diagnostics) {
-            // Compiler progress notes ("compiled successfully/with errors") are
-            // timing chatter already represented in the status bar.
-            if (diagnostic.severity == typstdriver::Severity::Note)
-                continue;
             ++shown;
             ++problems;
-            const bool error = diagnostic.severity == typstdriver::Severity::Error;
+            const bool error = diagnostic.severity == typstcore::Severity::Error;
             if (error) ++errors;
             auto item = document_->CreateElement("button");
             item->SetClass("diagnostic", true);
-            item->SetClass(error ? "error" : diagnostic.severity == typstdriver::Severity::Warning ? "warning" : "info", true);
-            const std::string severity = error ? "ERROR" : diagnostic.severity == typstdriver::Severity::Warning ? "WARNING" : "NOTE";
+            item->SetClass(error ? "error" : "warning", true);
+            const std::string severity = error ? "ERROR" : "WARNING";
             std::string location = (diagnostic.file.empty() || diagnostic.file == "MAIN")
                 ? currentFile_.filename().string() : diagnostic.file;
             if (diagnostic.range) {
@@ -492,6 +551,7 @@ void App::capturePng(const std::filesystem::path& path) {
 bool App::frame(const std::filesystem::path& capture) {
     running_ = Backend::ProcessEvents(context_, onKey);
     pollEditor();
+    syncHighlightScroll();
     for (auto& result : worker_.takeResults()) applyResult(std::move(result));
     context_->Update();
     Backend::BeginFrame();
@@ -516,6 +576,9 @@ bool App::waitForCompile(std::uint64_t generation) {
 }
 int App::selfTest() {
     require(waitForCompile(generation_), "initial compilation failed");
+    const auto highlightRml = element("highlight-text")->GetInnerRML();
+    require(highlightRml.find("typ-key") != std::string::npos,
+        "initial source syntax highlighting did not include typ-key");
     require(totalPages_ > 0 && visiblePages_ > 0, "initial document has no rendered pages");
     std::cout << "PASS: initial asynchronous compilation, " << totalPages_ << " pages\n";
     const auto initial = generation_;

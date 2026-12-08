@@ -60,7 +60,10 @@
       </div>
       <div class="editor-content">
         <div id="gutter-clip"><div id="gutter-lines">1</div></div>
-        <textarea id="editor" wrap="nowrap" spellcheck="false"></textarea>
+        <div id="editor-content">
+          <div id="highlight-layer"><div id="highlight-text"></div></div>
+          <textarea id="editor" wrap="nowrap" spellcheck="false"></textarea>
+        </div>
       </div>
     </div>
 

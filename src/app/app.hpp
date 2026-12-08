@@ -27,6 +27,8 @@ private:
     void pollEditor();
     void applyResult(WorkerResult result);
     void rebuildGutter();
+    void rebuildHighlight();
+    void syncHighlightScroll();
     void updateCursor();
     void jumpTo(std::size_t line, std::size_t column = 0);
     void insert(const std::string& action);
@@ -60,7 +62,7 @@ private:
     double zoom_ = 0.8;
     float gutterScroll_ = -1;
     std::filesystem::path currentFile_;
-    std::string source_, savedSource_;
+    std::string source_, savedSource_, highlightedSource_;
     int selectionStart_ = 0, selectionEnd_ = 0;
 };
 } // namespace studio

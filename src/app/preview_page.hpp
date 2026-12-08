@@ -3,7 +3,7 @@
 #include <RmlUi/Core/CallbackTexture.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/Geometry.h>
-#include <typstdriver/engine.hpp>
+#include <typstcore/session.hpp>
 
 namespace studio {
 
@@ -16,7 +16,7 @@ public:
 
     // Takes ownership of tightly packed, premultiplied RGBA8 pixels. Page
     // dimensions are Typst points; zoom controls layout, not texture resolution.
-    void setPage(typstdriver::Image image, double widthPoints, double heightPoints, double zoom);
+    void setPage(typstcore::Image image, double widthPoints, double heightPoints, double zoom);
 
 protected:
     void OnRender() override;

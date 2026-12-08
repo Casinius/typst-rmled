@@ -19,7 +19,7 @@ RMLUI_RTTI_Define(PreviewPage)
 
 PreviewPage::PreviewPage(const Rml::String& tag) : Rml::Element(tag) {}
 
-void PreviewPage::setPage(typstdriver::Image image, double widthPoints, double heightPoints, double zoom)
+void PreviewPage::setPage(typstcore::Image image, double widthPoints, double heightPoints, double zoom)
 {
     const auto layoutDimension = [zoom](double points) -> float {
         const double dimension = points * zoom;
@@ -46,7 +46,7 @@ void PreviewPage::setPage(typstdriver::Image image, double widthPoints, double h
 
     // RenderManager copies the callback and may invoke it again after releasing
     // textures. Keep the pixels alive independently of this element and caller.
-    auto ownedImage = std::make_shared<const typstdriver::Image>(std::move(image));
+    auto ownedImage = std::make_shared<const typstcore::Image>(std::move(image));
     textureSource_ = Rml::CallbackTextureSource(
         [ownedImage](const Rml::CallbackTextureInterface& textureInterface) {
             return textureInterface.GenerateTexture(

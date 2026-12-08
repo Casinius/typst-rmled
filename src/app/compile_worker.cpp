@@ -42,13 +42,13 @@ struct CompileWorker::Impl {
 
     // This state is created and destroyed inside run(), including the Engine.
     struct State {
-        std::unique_ptr<typstdriver::Engine> engine;
+        std::unique_ptr<typstcore::Session> engine;
         std::filesystem::path root;
         std::string source;
         std::string version;
-        std::vector<typstdriver::PageInfo> pageInfo;
-        std::vector<typstdriver::Diagnostic> diagnostics;
-        typstdriver::Metadata metadata;
+        std::vector<typstcore::PageInfo> pageInfo;
+        std::vector<typstcore::Diagnostic> diagnostics;
+        typstcore::Metadata metadata;
         std::uint64_t generation = 0;
         double zoom = 1;
         bool sourceCompiled = false;
@@ -109,11 +109,12 @@ struct CompileWorker::Impl {
     static void ensureEngine(State& state)
     {
         if (state.version.empty())
-            state.version = typstdriver::Engine::typstVersion();
+            state.version = typstcore::Session::typstVersion();
         if (!state.engine) {
-            typstdriver::Options options;
-            options.packages.allowPreviewPackages = false;
-            state.engine = std::make_unique<typstdriver::Engine>(state.root, options);
+            typstcore::Options options;
+            options.allowPreviewPackages = false;
+            options.fontPaths = {std::filesystem::path(TYPST_RMLUI_ASSET_DIR) / "fonts"};
+            state.engine = std::make_unique<typstcore::Session>(state.root, options);
         }
     }
 
@@ -181,10 +182,12 @@ struct CompileWorker::Impl {
             result.exportPath = request.path.string();
             if (!state.engine || !state.sourceCompiled)
                 throw std::runtime_error("The current source must compile successfully before PDF export");
-            result.exportSuccess = state.engine->exportToPdf(request.path);
+            result.exportSuccess = state.engine->exportPdf(request.path);
             result.diagnostics = state.engine->diagnostics();
-            if (!result.exportSuccess)
-                result.error = "PDF export failed";
+            if (!result.exportSuccess) {
+                result.error = state.engine->lastError();
+                if (result.error.empty()) result.error = "PDF export requires a successful compilation";
+            }
             result.success = result.exportSuccess;
         } catch (const std::exception& error) {
             result.error = error.what();
